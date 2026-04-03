@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advance Stream Player</title>
+    
+    <!-- Plyr CSS - Latest Stable -->
+    <link rel="stylesheet" href="https://cdn.plyr.io/3.7.8/plyr.css" />
+    
+    <style>
+        .app-container {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            box-sizing: border-box;
+        }
+        .app-container *, .app-container *::before, .app-container *::after {
+            box-sizing: inherit;
+        }
+
+        body.player-mode {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100vw;
+            height: 100vh;
+            background-color: #000;
+            overflow: hidden; 
+        }
+        
+        #player-wrapper {
+            display: none;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .plyr {
+            width: 100%;
+            height: 100%;
+        }
+
+        body.panel-mode {
+            background-color: #121212;
+            color: #dfe6e9;
+            margin: 0;
+            padding: 20px;
+        }
+
+        #master-panel {
+            max-width: 800px;
+            margin: 20px auto;
+            background-color: #1e1e1e;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .app-container h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #00b894;
+            font-size: 24px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #aaa;
+            font-size: 14px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #333;
+            background: #2a2a2a;
+            color: white;
+            border-radius: 6px;
+            outline: none;
+            transition: 0.3s;
+            font-size: 14px;
+        }
+
+        .input-group input:focus {
+            border-color: #00b894;
+        }
+
+        button.generate-btn {
+            width: 100%;
+            padding: 15px;
+            background-color: #00b894;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 10px;
+        }
+
+        button.generate-btn:hover {
+            background-color: #00a884;
+        }
+
+        .result-box {
+            margin-top: 30px;
+            display: none;
+            background: #111;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #00b894;
+        }
+
+        .result-group {
+            margin-bottom: 20px;
+        }
+
+        .result-group label {
+            display: flex;
+            justify-content: space-between;
+            color: #00b894;
+            margin-bottom: 8px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .result-group textarea {
+            width: 100%;
+            height: 80px;
+            background: #222;
+            color: #00d2ff;
+            border: 1px solid #444;
+            padding: 10px;
+            border-radius: 4px;
+            resize: none;
+            font-family: monospace;
+            font-size: 13px;
+        }
+
+        .copy-btn {
+            background: #333;
+            color: #fff;
+            border: 1px solid #00b894;
+            padding: 4px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: 0.2s;
+        }
+        .copy-btn:hover { background: #00b894; color: #000; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div id="master-panel">
+        <h1>⚙️ Stream Master Panel</h1>
+        
+        <div class="input-group">
+            <label>1080p URL (FHD) - Required</label>
+            <input type="text" id="url-1080" placeholder="Paste 1080p link here...">
+        </div>
+
+        <div class="input-group">
+            <label>720p URL (HD) - Optional</label>
+            <input type="text" id="url-720" placeholder="Paste 720p link here...">
+        </div>
+
+        <div class="input-group">
+            <label>480p URL (SD) - Optional</label>
+            <input type="text" id="url-480" placeholder="Paste 480p link here...">
+        </div>
+
+        <button class="generate-btn" onclick="generateLinks()">Generate Player & Embed Codes</button>
+
+        <div class="result-box" id="result-box">
+            <div class="result-group">
+                <label>1. Direct Player Link: <button class="copy-btn" onclick="copyText('direct-link')">Copy Link</button></label>
+                <textarea id="direct-link" readonly></textarea>
+            </div>
+            <div class="result-group">
+                <label>2. Responsive Embed Code (Paste in Blogger HTML view): <button class="copy-btn" onclick="copyText('iframe-code')">Copy Embed</button></label>
+                <textarea id="iframe-code" readonly></textarea>
+            </div>
+        </div>
+    </div>
+
+    <div id="player-wrapper">
+        <video id="video-player" playsinline controls crossorigin="anonymous">
+            <!-- Sources injected by JS -->
+        </video>
+    </div>
+</div>
+
+<!-- Plyr JS -->
+<script src="https://cdn.plyr.io/3.7.8/plyr.polyfilled.js"></script>
+
+<script>
+    // Safe Base64 Encoding/Decoding
+    function safeBtoa(str) { return btoa(unescape(encodeURIComponent(str))); }
+    function safeAtob(str) { return decodeURIComponent(escape(atob(str))); }
+
+    const hashData = window.location.hash.substring(1); 
+
+    if (hashData.startsWith('data=')) {
+        // --- PLAYER MODE ---
+        document.body.classList.add('player-mode');
+        document.getElementById('master-panel').style.display = 'none';
+        document.getElementById('player-wrapper').style.display = 'block';
+
+        try {
+            const base64String = hashData.split('=')[1];
+            const decodedJson = safeAtob(base64String);
+            const videoSources = JSON.parse(decodedJson);
+            const videoElement = document.getElementById('video-player');
+
+            let availableQualities = [];
+            const qualities = Object.keys(videoSources).sort((a, b) => b - a);
+
+            qualities.forEach(quality => {
+                if(videoSources[quality]) {
+                    const sourceTag = document.createElement('source');
+                    sourceTag.src = videoSources[quality];
+                    sourceTag.type = 'video/mp4'; 
+                    sourceTag.setAttribute('size', quality); 
+                    videoElement.appendChild(sourceTag);
+                    availableQualities.push(parseInt(quality));
+                }
+            });
+
+            const player = new Plyr('#video-player', {
+                controls: [
+                    'play-large', 'play', 'progress', 'current-time', 'duration', 
+                    'mute', 'volume', 'settings', 'pip', 'airplay', 'fullscreen'
+                ],
+                settings: ['quality', 'speed'],
+                quality: {
+                    default: availableQualities[0],
+                    options: availableQualities
+                }
+            });
+        } catch (error) {
+            console.error("Player Error:", error);
+            document.body.innerHTML = "<h2 style='color:red; text-align:center; margin-top:50px; font-family:sans-serif;'>Video Stream Error / Broken Link</h2>";
+        }
+    } else {
+        // --- MASTER PANEL MODE ---
+        document.body.classList.add('panel-mode');
+
+        function generateLinks() {
+            const url1080 = document.getElementById('url-1080').value.trim();
+            const url720 = document.getElementById('url-720').value.trim();
+            const url480 = document.getElementById('url-480').value.trim();
+
+            if (!url1080) {
+                alert("Please provide at least the 1080p URL!");
+                return;
+            }
+
+            const streamData = {};
+            if (url1080) streamData["1080"] = url1080;
+            if (url720) streamData["720"] = url720;
+            if (url480) streamData["480"] = url480;
+
+            const encodedData = safeBtoa(JSON.stringify(streamData));
+            let baseUrl = window.location.href.split('#')[0].split('?')[0]; 
+            const combinedDirectLink = `${baseUrl}#data=${encodedData}`;
+            
+            // FIXED WARNING: Removed old allowfullscreen attribute, kept modern allow="autoplay; fullscreen"
+            const iframeCode = `<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:8px;box-shadow:0 4px 15px rgba(0,0,0,0.3);"><iframe src="${combinedDirectLink}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe></div>`;
+
+            document.getElementById('direct-link').value = combinedDirectLink;
+            document.getElementById('iframe-code').value = iframeCode;
+            document.getElementById('result-box').style.display = 'block';
+        }
+
+        function copyText(elementId) {
+            const copyText = document.getElementById(elementId);
+            copyText.select();
+            copyText.setSelectionRange(0, 99999); 
+            navigator.clipboard.writeText(copyText.value);
+            
+            const btn = copyText.previousElementSibling.querySelector('button');
+            const originalText = btn.innerText;
+            btn.innerText = "Copied!";
+            btn.style.background = "#fff";
+            setTimeout(() => {
+                btn.innerText = originalText;
+                btn.style.background = "#333";
+            }, 2000);
+        }
+    }
+</script>
+
+</body>
+</html>
